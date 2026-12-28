@@ -185,6 +185,8 @@ jobs:
 
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           for apk in             work/signing/package/base.apk             work/signing/package/split_config.arm64_v8a.apk             work/signing/package/split_config.xhdpi.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/zipalign" -p -f 4 "$apk" "$apk.aligned"
+            mv "$apk.aligned" "$apk"
             "$APKSIGNER" sign               --ks work/signing/camera-test.p12               --ks-type PKCS12               --ks-key-alias "$KEY_ALIAS"               --ks-pass env:KEYSTORE_PASSWORD               --key-pass env:KEY_PASSWORD               "$apk"
             "$APKSIGNER" verify --verbose "$apk"
           done
