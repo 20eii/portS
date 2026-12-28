@@ -83,42 +83,40 @@ jobs:
                           target.unlink()
           PY
 
-      - name: Normalize invalid const/4 literal in AppWallAnimLayout
+      - name: Normalize out-of-range const/4 literals across Smali sources
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
 
-          path = Path("work/decoded/smali_classes3/com/ijoysoft/appwall/AppWallAnimLayout.smali")
-          lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+          root = Path("work/decoded")
           pattern = re.compile(r"^([ ]*)const/4([ ]+v([0-9]+)[ ]*,[ ]*)(0x[0-9a-fA-F]+|[+-]?[0-9]+)(.*)$")
-          fixed = False
-          for index in (193, 194):
-              if index >= len(lines):
-                  continue
-              match = pattern.match(lines[index])
-              if not match:
-                  continue
-              literal = int(match.group(4), 0)
-              register = int(match.group(3))
-              if -8 <= literal <= 7:
-                  continue
-              if register > 255:
-                  raise SystemExit(f"Cannot widen const/4 at line {index + 1}: destination v{register} exceeds 8-bit register range")
-              opcode = "const/16" if -32768 <= literal <= 32767 else "const"
-              newline = "\n" if lines[index].endswith("\n") else ""
-              old = lines[index].strip()
-              lines[index] = match.group(1) + opcode + match.group(2) + match.group(4) + match.group(5) + newline
-              print(f"Normalized invalid Smali instruction at {path}:{index + 1}: {old} -> {lines[index].strip()}")
-              fixed = True
-              break
-          if not fixed:
-              start, end = 188, min(198, len(lines))
-              print("Could not safely identify the reported const/4 instruction. Context:")
-              for index in range(start, end):
-                  print(f"{index + 1}: {lines[index].rstrip()}")
-              raise SystemExit("Expected out-of-range const/4 literal near Apktool-reported line 194 was not found")
-          path.write_text("".join(lines), encoding="utf-8")
+          changed = 0
+          for path in sorted(root.glob("smali*/**/*.smali")):
+              lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+              dirty = False
+              for index, line in enumerate(lines):
+                  match = pattern.match(line)
+                  if not match:
+                      continue
+                  literal = int(match.group(4), 0)
+                  if -8 <= literal <= 7:
+                      continue
+                  register = int(match.group(3))
+                  if register > 255:
+                      raise SystemExit(f"Cannot widen const/4 at {path}:{index + 1}: destination v{register} exceeds 8-bit register range")
+                  if not -(2**31) <= literal <= 2**31 - 1:
+                      raise SystemExit(f"Cannot safely widen const/4 at {path}:{index + 1}: literal {match.group(4)} exceeds 32-bit range")
+                  opcode = "const/16" if -32768 <= literal <= 32767 else "const"
+                  newline = "\n" if line.endswith("\n") else ""
+                  old = line.strip()
+                  lines[index] = match.group(1) + opcode + match.group(2) + match.group(4) + match.group(5) + newline
+                  print(f"Normalized {path}:{index + 1}: {old} -> {lines[index].strip()}")
+                  dirty = True
+                  changed += 1
+              if dirty:
+                  path.write_text("".join(lines), encoding="utf-8")
+          print(f"Total out-of-range const/4 instructions normalized: {changed}")
           PY
 
       - name: Rebuild unsigned base APK
