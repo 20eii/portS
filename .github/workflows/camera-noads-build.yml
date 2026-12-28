@@ -140,3 +140,92 @@ jobs:
           path: output/
           if-no-files-found: error
           retention-days: 14
+
+      - name: Check signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.CAMERA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.CAMERA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CAMERA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.CAMERA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret for ${name}. Add CAMERA_KEYSTORE_BASE64, CAMERA_KEYSTORE_PASSWORD, CAMERA_KEY_ALIAS, and CAMERA_KEY_PASSWORD in repository Settings > Secrets and variables > Actions."
+              exit 1
+            fi
+          done
+
+      - name: Set up Android signing tools
+        uses: android-actions/setup-android@v3
+
+      - name: Install apksigner
+        run: |
+          sdkmanager "build-tools;35.0.0"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+      - name: Sign base and split APKs with the same test certificate
+        env:
+          KEYSTORE_B64: ${{ secrets.CAMERA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.CAMERA_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CAMERA_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.CAMERA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p work/signing signed-output
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > work/signing/camera-test.p12
+          test -s work/signing/camera-test.p12
+
+          # Keep every original .apks entry (including toc.pb); replace only
+          # base.apk and the two known split APKs with copies signed by our key.
+          unzip -q reference/apk/Kamera_3.0.6.apks -d work/signing/package
+          test -s work/signing/package/split_config.arm64_v8a.apk
+          test -s work/signing/package/split_config.xhdpi.apk
+          cp output/Camera_3.0.6_noads_unsigned.apk work/signing/package/base.apk
+
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          for apk in             work/signing/package/base.apk             work/signing/package/split_config.arm64_v8a.apk             work/signing/package/split_config.xhdpi.apk; do
+            "$APKSIGNER" sign               --ks work/signing/camera-test.p12               --ks-type PKCS12               --ks-key-alias "$KEY_ALIAS"               --ks-pass env:KEYSTORE_PASSWORD               --key-pass env:KEY_PASSWORD               "$apk"
+            "$APKSIGNER" verify --verbose "$apk"
+          done
+
+          fingerprints=""
+          for apk in             work/signing/package/base.apk             work/signing/package/split_config.arm64_v8a.apk             work/signing/package/split_config.xhdpi.apk; do
+            fingerprint=$("$APKSIGNER" verify --print-certs "$apk" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2; exit}')
+            test -n "$fingerprint"
+            echo "$(basename "$apk"): $fingerprint" | tee -a signed-output/CERTIFICATE-FINGERPRINTS.txt
+            if [ -z "$fingerprints" ]; then
+              fingerprints="$fingerprint"
+            elif [ "$fingerprint" != "$fingerprints" ]; then
+              echo "::error::APK signer certificates do not match."
+              exit 1
+            fi
+          done
+
+          cp work/signing/package/base.apk signed-output/Camera_3.0.6_noads_base_signed.apk
+          cp work/signing/package/split_config.arm64_v8a.apk signed-output/
+          cp work/signing/package/split_config.xhdpi.apk signed-output/
+          (
+            cd work/signing/package
+            zip -qr "$GITHUB_WORKSPACE/signed-output/Camera_3.0.6_noads_signed.apks" .
+          )
+          sha256sum signed-output/* | tee signed-output/SHA256SUMS.txt
+          cat > signed-output/BUILD-INFO.txt <<'EOF'
+          Camera 3.0.6 no-ads - TEST SIGNED
+          Source patch: cumulative v58
+          Base APK: rebuilt from source patch v58
+          Split APKs: original arm64-v8a and xhdpi splits, re-signed
+          Signing: temporary user test keystore
+          Verification: all three APK signatures verified and SHA-256 certificate fingerprints matched
+          Install: use the signed .apks bundle with bundletool, or install the three APKs together as a split package.
+          This test certificate is not a production/release signing key.
+          EOF
+
+      - name: Upload signed test APK set
+        uses: actions/upload-artifact@v4
+        with:
+          name: camera-3.0.6-noads-test-signed-v58
+          path: signed-output/
+          if-no-files-found: error
+          retention-days: 14
+
