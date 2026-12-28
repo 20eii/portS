@@ -110,7 +110,7 @@ jobs:
                   opcode = "const/16" if -32768 <= literal <= 32767 else "const"
                   newline = "\n" if line.endswith("\n") else ""
                   old = line.strip()
-                  lines[index] = match.group(1) + opcode + match.group(2) + match.group(3) + match.group(4) + match.group(6) + match.group(7) + newline
+                  lines[index] = match.group(1) + opcode + match.group(2) + match.group(3) + match.group(4) + match.group(5) + match.group(6) + match.group(7) + newline
                   print(f"Normalized {path}:{index + 1}: {old} -> {lines[index].strip()}")
                   dirty = True
                   changed += 1
