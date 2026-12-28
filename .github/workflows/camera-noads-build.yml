@@ -106,7 +106,7 @@ jobs:
               if register > 255:
                   raise SystemExit(f"Cannot widen const/4 at line {index + 1}: destination v{register} exceeds 8-bit register range")
               opcode = "const/16" if -32768 <= literal <= 32767 else "const"
-              newline = "\\n" if lines[index].endswith("\\n") else ""
+              newline = "\n" if lines[index].endswith("\n") else ""
               old = lines[index].strip()
               lines[index] = match.group(1) + opcode + match.group(2) + match.group(4) + match.group(5) + newline
               print(f"Normalized invalid Smali instruction at {path}:{index + 1}: {old} -> {lines[index].strip()}")
