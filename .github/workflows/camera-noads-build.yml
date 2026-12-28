@@ -102,7 +102,7 @@ jobs:
                   literal = int(match.group(6), 0)
                   if -8 <= literal <= 7:
                       continue
-                  register = int(match.group(5))
+                  register = int(match.group(4))
                   if register > 255:
                       raise SystemExit(f"Cannot widen const/4 at {path}:{index + 1}: destination v{register} exceeds 8-bit register range")
                   if not -(2**31) <= literal <= 2**31 - 1:
