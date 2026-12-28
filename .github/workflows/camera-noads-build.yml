@@ -90,7 +90,7 @@ jobs:
           import re
 
           root = Path("work/decoded")
-          pattern = re.compile(r"^([ ]*)const/4([ ]+v([0-9]+)[ ]*,[ ]*)(0x[0-9a-fA-F]+|[+-]?[0-9]+)(.*)$")
+          pattern = re.compile(r"^(\s*)const/4(\s+)([vp])([0-9]+)(\s*,\s*)(-?0x[0-9a-fA-F]+|[+-]?[0-9]+)(.*)$")
           changed = 0
           for path in sorted(root.glob("smali*/**/*.smali")):
               lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
@@ -99,18 +99,18 @@ jobs:
                   match = pattern.match(line)
                   if not match:
                       continue
-                  literal = int(match.group(4), 0)
+                  literal = int(match.group(6), 0)
                   if -8 <= literal <= 7:
                       continue
-                  register = int(match.group(3))
+                  register = int(match.group(4))
                   if register > 255:
                       raise SystemExit(f"Cannot widen const/4 at {path}:{index + 1}: destination v{register} exceeds 8-bit register range")
                   if not -(2**31) <= literal <= 2**31 - 1:
-                      raise SystemExit(f"Cannot safely widen const/4 at {path}:{index + 1}: literal {match.group(4)} exceeds 32-bit range")
+                      raise SystemExit(f"Cannot safely widen const/4 at {path}:{index + 1}: literal {match.group(6)} exceeds 32-bit range")
                   opcode = "const/16" if -32768 <= literal <= 32767 else "const"
                   newline = "\n" if line.endswith("\n") else ""
                   old = line.strip()
-                  lines[index] = match.group(1) + opcode + match.group(2) + match.group(4) + match.group(5) + newline
+                  lines[index] = match.group(1) + opcode + match.group(2) + match.group(3) + match.group(4) + match.group(6) + match.group(7) + newline
                   print(f"Normalized {path}:{index + 1}: {old} -> {lines[index].strip()}")
                   dirty = True
                   changed += 1
