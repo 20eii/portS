@@ -83,6 +83,64 @@ jobs:
                           target.unlink()
           PY
 
+      - name: Normalize invalid const/4 literal in AppWallAnimLayout
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("work/decoded/smali_classes3/com/ijoysoft/appwall/AppWallAnimLayout.smali")
+          lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+          pattern = re.compile(r'^(\\s*)const/4(\\s+v(\\d+)\\s*,\\s*)([-+]?(?:0x[0-9a-fA-F]+|\\d+))(.*)        run: |
+          java -jar apktool.jar b work/decoded -o output/Camera_3.0.6_noads_unsigned.apk
+          test -s output/Camera_3.0.6_noads_unsigned.apk
+          sha256sum output/Camera_3.0.6_noads_unsigned.apk | tee output/SHA256SUMS.txt
+          cat > output/BUILD-INFO.txt <<'EOF'
+          Camera 3.0.6 no-ads
+          Source patch: cumulative v58
+          Base input: reference/apk/Kamera_3.0.6.apks (base.apk)
+          Output: rebuilt unsigned base APK
+          Signing: not performed
+          Split APKs: original arm64-v8a and xhdpi splits are not rebuilt or modified.
+          EOF
+
+      - name: Upload unsigned APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: camera-3.0.6-noads-unsigned-v58
+          path: output/
+          if-no-files-found: error
+          retention-days: 14
+)
+          fixed = False
+          for index in (193, 194):
+              if index >= len(lines):
+                  continue
+              match = pattern.match(lines[index])
+              if not match:
+                  continue
+              literal = int(match.group(4), 0)
+              register = int(match.group(3))
+              if -8 <= literal <= 7:
+                  continue
+              if register > 255:
+                  raise SystemExit(f"Cannot widen const/4 at line {index + 1}: destination v{register} exceeds 8-bit register range")
+              opcode = "const/16" if -32768 <= literal <= 32767 else "const"
+              old = lines[index].rstrip("\\r\\n")
+              newline = "\\r\\n" if lines[index].endswith("\\r\\n") else "\\n" if lines[index].endswith("\\n") else ""
+              lines[index] = match.group(1) + opcode + match.group(2) + match.group(4) + match.group(5) + newline
+              print(f"Normalized invalid Smali instruction at {path}:{index + 1}: {old.strip()} -> {lines[index].strip()}")
+              fixed = True
+              break
+          if not fixed:
+              start, end = 188, min(198, len(lines))
+              print("Could not safely identify the reported const/4 instruction. Context:")
+              for index in range(start, end):
+                  print(f"{index + 1}: {lines[index].rstrip()}")
+              raise SystemExit("Expected out-of-range const/4 literal near Apktool-reported line 194 was not found")
+          path.write_text("".join(lines), encoding="utf-8")
+          PY
+
       - name: Rebuild unsigned base APK
         run: |
           java -jar apktool.jar b work/decoded -o output/Camera_3.0.6_noads_unsigned.apk
