@@ -56,8 +56,14 @@ jobs:
                           target.mkdir(parents=True, exist_ok=True)
                       else:
                           target.parent.mkdir(parents=True, exist_ok=True)
-                          with patch.open(name) as src, target.open("wb") as dst:
-                              shutil.copyfileobj(src, dst)
+                          data = patch.read(name)
+                          if name.startswith("smali_classes3/") and name.endswith(".smali"):
+                              lines = data.splitlines(keepends=True)
+                              malformed = sum(1 for line in lines if line.startswith(b"\\."))
+                              if malformed:
+                                  data = b"".join(line[1:] if line.startswith(b"\\.") else line for line in lines)
+                                  print(f"Normalized {malformed} escaped Smali directives in {name}")
+                          target.write_bytes(data)
 
               delete_list = patch.read("DELETE_FILES.txt").decode("utf-8").splitlines()
               for raw in delete_list:
