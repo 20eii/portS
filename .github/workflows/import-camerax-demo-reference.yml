@@ -1,0 +1,53 @@
+name: Import CameraX Demo Reference
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-camerax-demo-reference
+  cancel-in-progress: false
+
+jobs:
+  import:
+    name: Copy upstream repository into reference folder
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout portS import branch
+        uses: actions/checkout@v4
+        with:
+          ref: experiment/camerax-demo-import
+          fetch-depth: 0
+
+      - name: Clone upstream CameraX demo
+        run: |
+          git clone --depth 1 --branch master \
+            https://github.com/robertlevonyan/camerax-demo.git \
+            "$RUNNER_TEMP/camerax-demo"
+
+      - name: Copy source into reference folder
+        run: |
+          mkdir -p reference/camerax-demo
+          rsync -a --delete \
+            --exclude='.git' \
+            "$RUNNER_TEMP/camerax-demo/" \
+            "reference/camerax-demo/"
+
+          echo "Imported upstream commit:"
+          git -C "$RUNNER_TEMP/camerax-demo" rev-parse HEAD
+
+      - name: Commit and push imported reference
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all reference/camerax-demo
+
+          if git diff --cached --quiet; then
+            echo "The reference folder is already up to date."
+            exit 0
+          fi
+
+          git commit -m "Import upstream CameraX demo reference"
+          git push origin HEAD:experiment/camerax-demo-import
