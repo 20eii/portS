@@ -3,7 +3,7 @@ androidGradlePlugin = "8.9.1"
 androidxComposeBom = "2025.04.00"
 activityKtx = "1.10.1"
 appcompat = "1.7.0"
-camera = "1.4.2"
+camera = "1.7.0"
 coil = "2.7.0"
 coilVideo = "2.4.0"
 constraintlayoutVersion = "2.2.1"
@@ -51,7 +51,7 @@ androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityKtx" }
 compose-paging = { group = "androidx.paging", name = "paging-compose", version.ref = "composePaging" }
-compose-coil = { group = "io.coil-kt", name = "coil-compose", version.ref = "composeCoil" }
+compose-coil = { group = "io.coil-kt:coil-compose", name = "coil-compose", version.ref = "composeCoil" }
 
 [bundles]
 firebase = ["firebase-analytics-ktx", "firebase-crashlytics-ktx", "firebase-firestore-ktx"]
