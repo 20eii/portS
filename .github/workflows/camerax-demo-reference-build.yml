@@ -61,6 +61,20 @@ jobs:
       - name: Assemble debug APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
+      - name: Package complete Mark source project
+        run: |
+          cd "$GITHUB_WORKSPACE/reference/camerax-demo"
+          zip -r "$GITHUB_WORKSPACE/mark-camerax-demo-source.zip" camerax-demo \
+            -x "camerax-demo/.gradle/*" "camerax-demo/**/build/*"
+
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: mark-camerax-demo-source-zip
+          path: mark-camerax-demo-source.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
