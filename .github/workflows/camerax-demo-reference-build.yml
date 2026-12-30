@@ -1,0 +1,62 @@
+name: CameraX Demo Reference Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: camerax-demo-reference-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build imported CameraX demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: reference/camerax-demo/camerax-demo
+    steps:
+      - name: Checkout import branch
+        uses: actions/checkout@v4
+        with:
+          ref: experiment/camerax-demo-import
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 35
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Verify project inputs
+        run: |
+          test -f settings.gradle
+          test -f gradle/libs.versions.toml
+          test -f app/build.gradle.kts
+          echo "Gradle project files found."
+
+      - name: Assemble debug APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: camerax-demo-reference-debug-apk
+          path: reference/camerax-demo/camerax-demo/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
