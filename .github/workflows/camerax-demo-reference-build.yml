@@ -58,16 +58,18 @@ jobs:
           test -f app/build.gradle.kts
           echo "Gradle project files found."
 
-      - name: Assemble debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
-
+      # Keep source packaging independent from APK compilation. The source ZIP
+      # is the primary deliverable for this workflow and must still upload
+      # when a separate Android build step fails.
       - name: Package complete Mark source project
+        if: always()
         run: |
           cd "$GITHUB_WORKSPACE/reference/camerax-demo"
           zip -r "$GITHUB_WORKSPACE/mark-camerax-demo-source.zip" camerax-demo \
             -x "camerax-demo/.gradle/*" "camerax-demo/**/build/*"
 
       - name: Upload source ZIP
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mark-camerax-demo-source-zip
@@ -75,10 +77,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Assemble debug APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+
       - name: Upload debug APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mark-camerax-1.7.0-debug-apk
           path: reference/camerax-demo/camerax-demo/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
