@@ -2,6 +2,11 @@ name: CameraX Demo Reference Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - experiment/camerax-demo-import
+    paths:
+      - .github/workflows/camerax-demo-reference-build.yml
 
 permissions:
   contents: read
